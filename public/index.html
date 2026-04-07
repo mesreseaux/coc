@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Suivi Clash of Clans</title>
+    <style>
+        :root {
+            --bg-color: #1e1e24;
+            --panel-bg: #2b2b36;
+            --text-color: #f5f5f5;
+            --accent: #ffcc00;
+            --accent-hover: #e6b800;
+            --danger: #ff4d4d;
+            --success: #4CAF50;
+        }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: var(--bg-color); color: var(--text-color); margin: 0; padding: 15px; display: flex; flex-direction: column; align-items: center; }
+        .container { width: 100%; max-width: 1000px; }
+        header { text-align: center; margin-bottom: 25px; border-bottom: 2px solid var(--panel-bg); padding-bottom: 15px; }
+        h1 { font-size: 1.8em; margin: 0; }
+        .panel { background-color: var(--panel-bg); padding: 20px; border-radius: 10px; margin-bottom: 20px; box-shadow: 0 4px 10px rgba(0,0,0,0.4); }
+        h2 { margin-top: 0; font-size: 1.3em; color: var(--accent); }
+        .grid { display: grid; grid-template-columns: 1fr; gap: 20px; }
+        @media (min-width: 768px) { .grid { grid-template-columns: 1fr 1fr; } }
+        label { display: block; margin-bottom: 8px; font-weight: 600; font-size: 0.95em; }
+        input, select, button { width: 100%; padding: 12px; margin-bottom: 15px; border: none; border-radius: 6px; box-sizing: border-box; font-size: 1em; }
+        input, select { background-color: #3f3f4e; color: white; }
+        input:focus, select:focus { outline: 2px solid var(--accent); }
+        button { background-color: var(--accent); color: #000; font-weight: bold; cursor: pointer; transition: background-color 0.2s; }
+        button:hover { background-color: var(--accent-hover); }
+        button.btn-danger { background-color: var(--danger); color: white; margin-top: 10px; padding: 8px; font-size: 0.9em; }
+        .upgrade-card { background-color: #3f3f4e; padding: 15px; border-radius: 8px; margin-bottom: 15px; border-left: 6px solid var(--accent); display: flex; flex-direction: column; gap: 10px; }
+        @media (min-width: 600px) { .upgrade-card { flex-direction: row; justify-content: space-between; align-items: center; } }
+        .upgrade-info strong { color: var(--accent); font-size: 1.1em; }
+        .timer { font-family: monospace; font-size: 1.3em; color: #fff; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <h1>Tableau de Bord Clash of Clans</h1>
+    </header>
+
+    <div class="grid">
+        <div class="panel">
+            <h2>Nouvelle Amélioration</h2>
+            <label for="account-select">Compte :</label>
+            <select id="account-select"></select>
+
+            <label for="category-select">Catégorie :</label>
+            <select id="category-select" onchange="updateItemOptions()">
+                <option value="buildings">Bâtiments</option>
+                <option value="heroes">Héros</option>
+            </select>
+
+            <label for="item-select">Élément :</label>
+            <select id="item-select" onchange="updateLevelOptions()"></select>
+
+            <label for="level-select">Niveau cible :</label>
+            <select id="level-select" onchange="autofillTime()"></select>
+
+            <p id="cost-display" style="color: #aaa; font-size: 0.9em; margin-top: -10px; margin-bottom: 15px;"></p>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px;">
+                <div><label for="upgrade-days">Jours</label><input type="number" id="upgrade-days" value="0" min="0"></div>
+                <div><label for="upgrade-hours">Heures</label><input type="number" id="upgrade-hours" value="0" min="0" max="23"></div>
+                <div><label for="upgrade-minutes">Minutes</label><input type="number" id="upgrade-minutes" value="0" min="0" max="59"></div>
+            </div>
+
+            <button onclick="addUpgrade()">Lancer le suivi</button>
+        </div>
+
+        <div class="panel">
+            <h2>Améliorations en cours</h2>
+            <div id="upgrades-list">Chargement des données...</div>
+        </div>
+    </div>
+
+    <div class="panel">
+        <h2>Paramètres Avancés</h2>
+        <label for="webhook-url">URL du Webhook Discord :</label>
+        <input type="text" id="webhook-url">
+        <button onclick="saveWebhook()">Mettre à jour le Webhook</button>
+    </div>
+</div>
+
+<script>
+    const defaultAccounts = [
+        { id: 1, name: "Compte Principal", th: 16 },
+        { id: 2, name: "Secondaire", th: 12 },
+        { id: 3, name: "Petit 1", th: 9 },
+        { id: 4, name: "Petit 2", th: 9 },
+        { id: 5, name: "Mini", th: 8 }
+    ];
+
+    let gameDatabase = {};
+    let upgrades = [];
+
+    window.onload = async () => {
+        populateAccountSelect();
+        await loadDatabase();
+        await loadData();
+        setInterval(updateTimersUI, 1000);
+    };
+
+    async function loadDatabase() {
+        try {
+            const response = await fetch('/database.json');
+            gameDatabase = await response.json();
+            updateItemOptions();
+        } catch (e) {
+            console.error("Erreur de chargement de la base de données :", e);
+        }
+    }
+
+    function updateItemOptions() {
+        if (!gameDatabase.buildings) return;
+        const category = document.getElementById('category-select').value;
+        const itemSelect = document.getElementById('item-select');
+        itemSelect.innerHTML = '';
+        
+        const items = Object.keys(gameDatabase[category] || {});
+        items.forEach(item => {
+            const option = document.createElement('option');
+            option.value = item;
+            option.text = item;
+            itemSelect.appendChild(option);
+        });
+        updateLevelOptions();
+    }
+
+    function updateLevelOptions() {
+        const category = document.getElementById('category-select').value;
+        const item = document.getElementById('item-select').value;
+        const levelSelect = document.getElementById('level-select');
+        levelSelect.innerHTML = '';
+
+        if (!gameDatabase[category] || !gameDatabase[category][item]) return;
+
+        const levels = gameDatabase[category][item];
+        levels.forEach((data, index) => {
+            const option = document.createElement('option');
+            option.value = index;
+            option.text = `Niveau ${data.level}`;
+            levelSelect.appendChild(option);
+        });
+        autofillTime();
+    }
+
+    function autofillTime() {
+        const category = document.getElementById('category-select').value;
+        const item = document.getElementById('item-select').value;
+        const levelIndex = document.getElementById('level-select').value;
+        
+        if (!gameDatabase[category] || !gameDatabase[category][item]) return;
+
+        const data = gameDatabase[category][item][levelIndex];
+        
+        document.getElementById('cost-display').innerText = `Coût : ${data.cost}`;
+        document.getElementById('upgrade-days').value = data.time.d;
+        document.getElementById('upgrade-hours').value = data.time.h;
+        document.getElementById('upgrade-minutes').value = data.time.m;
+    }
+
+    async function loadData() {
+        try {
+            const response = await fetch('/api/data');
+            const data = await response.json();
+            document.getElementById('webhook-url').value = data.webhookUrl || '';
+            upgrades = data.upgrades || [];
+            renderUpgrades();
+        } catch (e) {
+            document.getElementById('upgrades-list').innerHTML = '<p style="color:var(--danger);">Erreur de chargement. Le serveur est-il allumé ?</p>';
+        }
+    }
+
+    async function saveWebhook() {
+        const url = document.getElementById('webhook-url').value;
+        await fetch('/api/webhook', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ url })
+        });
+        alert("Webhook mis à jour.");
+    }
+
+    function populateAccountSelect() {
+        const select = document.getElementById('account-select');
+        defaultAccounts.forEach(acc => {
+            const option = document.createElement('option');
+            option.value = acc.name;
+            option.text = `${acc.name} (HDV ${acc.th})`;
+            select.appendChild(option);
+        });
+    }
+
+    async function addUpgrade() {
+        const account = document.getElementById('account-select').value;
+        const item = document.getElementById('item-select').value;
+        const levelSelect = document.getElementById('level-select');
+        const levelText = levelSelect.options[levelSelect.selectedIndex].text;
+        
+        const name = `${item} vers ${levelText}`;
+        const days = parseInt(document.getElementById('upgrade-days').value) || 0;
+        const hours = parseInt(document.getElementById('upgrade-hours').value) || 0;
+        const minutes = parseInt(document.getElementById('upgrade-minutes').value) || 0;
+
+        const totalMs = (days * 86400000) + (hours * 3600000) + (minutes * 60000);
+        if (totalMs === 0) return alert("Durée invalide.");
+
+        const newUpgrade = {
+            id: Date.now(),
+            account: account,
+            name: name,
+            endTime: Date.now() + totalMs,
+            notified: false
+        };
+
+        const response = await fetch('/api/upgrades', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(newUpgrade)
+        });
+        
+        upgrades = await response.json();
+        renderUpgrades();
+    }
+
+    async function removeUpgrade(id) {
+        const response = await fetch(`/api/upgrades/${id}`, { method: 'DELETE' });
+        upgrades = await response.json();
+        renderUpgrades();
+    }
+
+    function formatTimeLeft(ms) {
+        if (ms <= 0) return "Terminé";
+        const days = Math.floor(ms / 86400000);
+        const hours = Math.floor((ms % 86400000) / 3600000);
+        const minutes = Math.floor((ms % 3600000) / 60000);
+        const seconds = Math.floor((ms % 60000) / 1000);
+        let formatted = "";
+        if (days > 0) formatted += `${days}j `;
+        if (hours > 0 || days > 0) formatted += `${hours}h `;
+        if (minutes > 0 || hours > 0 || days > 0) formatted += `${minutes}m `;
+        formatted += `${seconds}s`;
+        return formatted;
+    }
+
+    function renderUpgrades() {
+        const list = document.getElementById('upgrades-list');
+        list.innerHTML = '';
+        if (upgrades.length === 0) {
+            list.innerHTML = '<p style="color:#aaa; text-align:center;">Aucune amélioration en cours.</p>';
+            return;
+        }
+
+        const sortedUpgrades = [...upgrades].sort((a, b) => a.endTime - b.endTime);
+        const now = Date.now();
+
+        sortedUpgrades.forEach(u => {
+            const timeLeft = u.endTime - now;
+            const card = document.createElement('div');
+            card.className = 'upgrade-card';
+            if (timeLeft <= 0) card.style.borderLeftColor = 'var(--success)';
+
+            card.innerHTML = `
+                <div class="upgrade-info">
+                    <strong>${u.account}</strong><br>
+                    ${u.name}
+                </div>
+                <div style="text-align: right; display: flex; flex-direction: column; align-items: flex-end;">
+                    <div class="timer" id="timer-${u.id}">${formatTimeLeft(timeLeft)}</div>
+                    <button class="btn-danger" onclick="removeUpgrade(${u.id})">Effacer</button>
+                </div>
+            `;
+            list.appendChild(card);
+        });
+    }
+
+    function updateTimersUI() {
+        const now = Date.now();
+        upgrades.forEach(u => {
+            const timeLeft = u.endTime - now;
+            const timerEl = document.getElementById(`timer-${u.id}`);
+            if (timerEl && timeLeft > 0) {
+                timerEl.innerText = formatTimeLeft(timeLeft);
+            } else if (timerEl && timeLeft <= 0 && timerEl.innerText !== "Terminé") {
+                timerEl.innerText = "Terminé";
+                loadData();
+            }
+        });
+    }
+</script>
+
+</body>
+</html>
