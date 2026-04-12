@@ -108,15 +108,45 @@
     ];
 
     const idMapping = {
-        1000000: "Canon", 1000001: "Hôtel de Ville", 1000002: "Tour d'archers", 
-        1000003: "Réservoir d'élixir", 1000004: "Mine d'or", 1000005: "Réservoir d'or",
-        1000006: "Caserne", 1000007: "Camp Militaire", 1000008: "Tour de sorcier", 
-        1000009: "Défense antiaérienne", 1000010: "Laboratoire", 1000011: "Tour de l'enfer", 
-        1000012: "Extracteur d'élixir", 1000013: "Arc-X", 1000014: "Château de Clan",
-        1000015: "Cabane d'ouvrier", 1000068: "Cabane d'ouvrier", 
-        28000000: "Roi des Barbares", 28000001: "Reine des Archers", 
-        28000002: "Grand Gardien", 28000004: "Championne Royale", 
-        4000059: "Troupe/Laboratoire", 73000002: "Familier"
+        1000000: "Camp Militaire",
+        1000001: "Hôtel de Ville",
+        1000002: "Extracteur d'élixir",
+        1000003: "Réservoir d'élixir",
+        1000004: "Mine d'or",
+        1000005: "Réservoir d'or",
+        1000006: "Caserne",
+        1000007: "Laboratoire",
+        1000008: "Canon",
+        1000009: "Tour d'archers",
+        1000010: "Rempart",
+        1000011: "Tour de sorcier",
+        1000012: "Défense antiaérienne",
+        1000013: "Mortier",
+        1000014: "Château de Clan",
+        1000015: "Cabane d'ouvrier",
+        1000019: "Tesla camouflée",
+        1000020: "Usine de Sorts",
+        1000021: "Arc-X",
+        1000023: "Foreuse d'élixir noir",
+        1000024: "Réservoir d'élixir noir",
+        1000026: "Caserne Noire",
+        1000027: "Tour de l'enfer",
+        1000028: "Propulseur d'air",
+        1000029: "Usine de Sorts Noire",
+        1000031: "Aigle Artilleur",
+        1000032: "Tour à bombes",
+        1000059: "Atelier de siège",
+        1000067: "Catapulte",
+        1000068: "Maison des familiers",
+        1000070: "Forgeron",
+        1000072: "Tour occulte",
+        1000077: "Monolithe",
+        1000084: "Tour multi-archers",
+        1000085: "Canon à ricochet",
+        28000000: "Roi des Barbares",
+        28000001: "Reine des Archers",
+        28000002: "Grand Gardien",
+        28000004: "Championne Royale"
     };
 
     let gameDatabase = {};
@@ -281,8 +311,18 @@
                 if (parsed[cat]) {
                     for (const item of parsed[cat]) {
                         if (item.timer) {
-                            const itemName = idMapping[item.data] ? idMapping[item.data] : `Élément inconnu (${item.data})`;
-                            const name = `${itemName} (en cours)`;
+                            let itemName = idMapping[item.data];
+                            
+                            // Logique de repli intelligente si l'ID n'est pas dans le dictionnaire
+                            if (!itemName) {
+                                const idStr = item.data.toString();
+                                if (idStr.startsWith("40")) itemName = "Troupe / Engin";
+                                else if (idStr.startsWith("26")) itemName = "Sort";
+                                else if (idStr.startsWith("73")) itemName = "Familier";
+                                else itemName = `Inconnu (${item.data})`;
+                            }
+                            
+                            const name = `${itemName} (Importé)`;
                             const totalMs = item.timer * 1000;
 
                             const newUpgrade = {
