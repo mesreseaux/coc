@@ -18,7 +18,11 @@
                 { "level": 6, "cost": "4,5M Or", "time": { "d": 4, "h": 0, "m": 0 } },
                 { "level": 7, "cost": "7M Or", "time": { "d": 6, "h": 0, "m": 0 } },
                 { "level": 8, "cost": "9M Or", "time": { "d": 8, "h": 0, "m": 0 } },
-                { "level": 9, "cost": "12M Or", "time": { "d": 10, "h": 0, "m": 0 } }
+                { "level": 9, "cost": "12M Or", "time": { "d": 10, "h": 0, "m": 0 } },
+                { "level": 10, "cost": "16M Or", "time": { "d": 12, "h": 0, "m": 0 } },
+                { "level": 11, "cost": "20M Or", "time": { "d": 14, "h": 0, "m": 0 } },
+                { "level": 12, "cost": "22M Or", "time": { "d": 14, "h": 12, "m": 0 } },
+                { "level": 13, "cost": "24M Or", "time": { "d": 15, "h": 0, "m": 0 } }
             ]
         },
         "Laboratoire": {
