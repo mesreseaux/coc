@@ -54,8 +54,13 @@
                 <option value="heroes">Héros</option>
             </select>
 
-            <label for="item-select">Élément :</label>
-            <select id="item-select" onchange="updateLevelOptions()"></select>
+            <div style="display: flex; align-items: center; gap: 15px; margin-bottom: 15px;">
+                <div style="flex-grow: 1;">
+                    <label for="item-select">Élément :</label>
+                    <select id="item-select" onchange="updateLevelOptions()" style="margin-bottom: 0;"></select>
+                </div>
+                <img id="item-image" src="" alt="" style="width: 60px; height: 60px; object-fit: contain; background: #3f3f4e; border-radius: 8px; padding: 5px; display: none;">
+            </div>
 
             <label for="level-select">Niveau cible :</label>
             <select id="level-select" onchange="autofillTime()"></select>
@@ -86,12 +91,12 @@
 </div>
 
 <script>
+    // Mise à jour des comptes basée sur les captures d'écran fournies
     const defaultAccounts = [
-        { id: 1, name: "Compte Principal", th: 16 },
-        { id: 2, name: "Secondaire", th: 12 },
-        { id: 3, name: "Petit 1", th: 9 },
-        { id: 4, name: "Petit 2", th: 9 },
-        { id: 5, name: "Mini", th: 8 }
+        { id: 1, name: "mto 2", th: 12, tag: "#kxhf9sy8" },
+        { id: 2, name: "MTO 3", th: 10, tag: "#9e2ahynb" },
+        { id: 3, name: "MTO 4", th: 9, tag: "#ej99jhwm" },
+        { id: 4, name: "mto 5", th: 10, tag: "#ef3dyy4s" }
     ];
 
     let gameDatabase = {};
@@ -134,11 +139,26 @@
         const category = document.getElementById('category-select').value;
         const item = document.getElementById('item-select').value;
         const levelSelect = document.getElementById('level-select');
+        const imgElement = document.getElementById('item-image');
+        
         levelSelect.innerHTML = '';
 
-        if (!gameDatabase[category] || !gameDatabase[category][item]) return;
+        if (!gameDatabase[category] || !gameDatabase[category][item]) {
+            imgElement.style.display = 'none';
+            return;
+        }
 
-        const levels = gameDatabase[category][item];
+        const itemData = gameDatabase[category][item];
+        
+        // Affichage de l'image si elle existe
+        if (itemData.img && itemData.img !== "") {
+            imgElement.src = itemData.img;
+            imgElement.style.display = 'block';
+        } else {
+            imgElement.style.display = 'none';
+        }
+
+        const levels = itemData.data;
         levels.forEach((data, index) => {
             const option = document.createElement('option');
             option.value = index;
@@ -155,7 +175,7 @@
         
         if (!gameDatabase[category] || !gameDatabase[category][item]) return;
 
-        const data = gameDatabase[category][item][levelIndex];
+        const data = gameDatabase[category][item].data[levelIndex];
         
         document.getElementById('cost-display').innerText = `Coût : ${data.cost}`;
         document.getElementById('upgrade-days').value = data.time.d;
@@ -171,7 +191,7 @@
             upgrades = data.upgrades || [];
             renderUpgrades();
         } catch (e) {
-            document.getElementById('upgrades-list').innerHTML = '<p style="color:var(--danger);">Erreur de chargement. Le serveur est-il allumé ?</p>';
+            document.getElementById('upgrades-list').innerHTML = '<p style="color:var(--danger);">Erreur de chargement.</p>';
         }
     }
 
@@ -295,3 +315,4 @@
 
 </body>
 </html>
+
