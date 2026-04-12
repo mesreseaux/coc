@@ -23,9 +23,9 @@
         .grid { display: grid; grid-template-columns: 1fr; gap: 20px; }
         @media (min-width: 768px) { .grid { grid-template-columns: 1fr 1fr; } }
         label { display: block; margin-bottom: 8px; font-weight: 600; font-size: 0.95em; }
-        input, select, button { width: 100%; padding: 12px; margin-bottom: 15px; border: none; border-radius: 6px; box-sizing: border-box; font-size: 1em; }
-        input, select { background-color: #3f3f4e; color: white; }
-        input:focus, select:focus { outline: 2px solid var(--accent); }
+        input, select, button, textarea { width: 100%; padding: 12px; margin-bottom: 15px; border: none; border-radius: 6px; box-sizing: border-box; font-size: 1em; }
+        input, select, textarea { background-color: #3f3f4e; color: white; }
+        input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); }
         button { background-color: var(--accent); color: #000; font-weight: bold; cursor: pointer; transition: background-color 0.2s; }
         button:hover { background-color: var(--accent-hover); }
         button.btn-danger { background-color: var(--danger); color: white; margin-top: 10px; padding: 8px; font-size: 0.9em; }
@@ -42,12 +42,14 @@
         <h1>Tableau de Bord Clash of Clans</h1>
     </header>
 
+    <div class="panel">
+        <h2>Sélection du Compte</h2>
+        <select id="account-select"></select>
+    </div>
+
     <div class="grid">
         <div class="panel">
-            <h2>Nouvelle Amélioration</h2>
-            <label for="account-select">Compte :</label>
-            <select id="account-select"></select>
-
+            <h2>Nouvelle Amélioration (Manuel)</h2>
             <label for="category-select">Catégorie :</label>
             <select id="category-select" onchange="updateItemOptions()">
                 <option value="buildings">Bâtiments</option>
@@ -83,6 +85,13 @@
     </div>
 
     <div class="panel">
+        <h2>Importation Automatique (JSON)</h2>
+        <p style="font-size: 0.9em; margin-top: 0;">Colle les données JSON brutes ci-dessous. Le script trouvera automatiquement les minuteurs actifs du village principal.</p>
+        <textarea id="json-input" rows="5" placeholder='Ex: {"buildings":[{"data":1000003,"lvl":16,"timer":396615}...]'></textarea>
+        <button onclick="importJSON()">Importer les améliorations</button>
+    </div>
+
+    <div class="panel">
         <h2>Paramètres Avancés</h2>
         <label for="webhook-url">URL du Webhook Discord :</label>
         <input type="text" id="webhook-url">
@@ -91,13 +100,24 @@
 </div>
 
 <script>
-    // Mise à jour des comptes basée sur les captures d'écran fournies
     const defaultAccounts = [
-        { id: 1, name: "mto 2", th: 12, tag: "#kxhf9sy8" },
-        { id: 2, name: "MTO 3", th: 10, tag: "#9e2ahynb" },
-        { id: 3, name: "MTO 4", th: 9, tag: "#ej99jhwm" },
-        { id: 4, name: "mto 5", th: 10, tag: "#ef3dyy4s" }
+        { id: 1, name: "Mto 2", th: 12, tag: "#GC2QCQ82P" },
+        { id: 2, name: "MTO 3", th: 10, tag: "#GUJQLCQLG" },
+        { id: 3, name: "MTO 4", th: 9, tag: "#GURQRPJVQ" },
+        { id: 4, name: "Mto 5", th: 10, tag: "#GJQGUYCYJ" }
     ];
+
+    const idMapping = {
+        1000000: "Canon", 1000001: "Hôtel de Ville", 1000002: "Tour d'archers", 
+        1000003: "Réservoir d'élixir", 1000004: "Mine d'or", 1000005: "Réservoir d'or",
+        1000006: "Caserne", 1000007: "Camp Militaire", 1000008: "Tour de sorcier", 
+        1000009: "Défense antiaérienne", 1000010: "Laboratoire", 1000011: "Tour de l'enfer", 
+        1000012: "Extracteur d'élixir", 1000013: "Arc-X", 1000014: "Château de Clan",
+        1000015: "Cabane d'ouvrier", 1000068: "Cabane d'ouvrier", 
+        28000000: "Roi des Barbares", 28000001: "Reine des Archers", 
+        28000002: "Grand Gardien", 28000004: "Championne Royale", 
+        4000059: "Troupe/Laboratoire", 73000002: "Familier"
+    };
 
     let gameDatabase = {};
     let upgrades = [];
@@ -150,7 +170,6 @@
 
         const itemData = gameDatabase[category][item];
         
-        // Affichage de l'image si elle existe
         if (itemData.img && itemData.img !== "") {
             imgElement.src = itemData.img;
             imgElement.style.display = 'block';
@@ -247,6 +266,57 @@
         renderUpgrades();
     }
 
+    async function importJSON() {
+        try {
+            const input = document.getElementById('json-input').value;
+            if (!input.trim()) return alert("Veuillez coller les données JSON.");
+            
+            const parsed = JSON.parse(input);
+            const account = document.getElementById('account-select').value;
+            let count = 0;
+
+            const categories = ['buildings', 'heroes', 'units', 'spells', 'pets'];
+
+            for (const cat of categories) {
+                if (parsed[cat]) {
+                    for (const item of parsed[cat]) {
+                        if (item.timer) {
+                            const itemName = idMapping[item.data] ? idMapping[item.data] : `Élément inconnu (${item.data})`;
+                            const name = `${itemName} (en cours)`;
+                            const totalMs = item.timer * 1000;
+
+                            const newUpgrade = {
+                                id: Date.now() + count, 
+                                account: account,
+                                name: name,
+                                endTime: Date.now() + totalMs,
+                                notified: false
+                            };
+
+                            await fetch('/api/upgrades', {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify(newUpgrade)
+                            });
+                            count++;
+                        }
+                    }
+                }
+            }
+
+            if (count > 0) {
+                alert(`${count} amélioration(s) importée(s) avec succès !`);
+                document.getElementById('json-input').value = '';
+                loadData();
+            } else {
+                alert("Aucune amélioration en cours trouvée dans ce JSON pour le village principal.");
+            }
+        } catch (e) {
+            alert("Erreur : Le texte collé n'est pas un JSON valide.");
+            console.error(e);
+        }
+    }
+
     async function removeUpgrade(id) {
         const response = await fetch(`/api/upgrades/${id}`, { method: 'DELETE' });
         upgrades = await response.json();
@@ -315,4 +385,3 @@
 
 </body>
 </html>
-
